@@ -50,6 +50,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -330,6 +332,7 @@ fun BibleReaderScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun BibleReaderLoaded(
     books: List<BibleBook>,
@@ -369,6 +372,11 @@ private fun BibleReaderLoaded(
     var fullscreen by remember { mutableStateOf(false) }
     FullscreenEffect(fullscreen)
     var showBookmarkDialog by remember { mutableStateOf(false) }
+    var showMemo by remember { mutableStateOf(false) }
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val tablet = conf.smallestScreenWidthDp >= 600
+    val landscape = conf.screenWidthDp > conf.screenHeightDp
+    val memoOn = showMemo && !IsEink
     val tapPaging = remember { prefs.tapPaging }
     KeepScreenOn(remember { prefs.screenTimeout })
 
@@ -439,12 +447,13 @@ private fun BibleReaderLoaded(
                         Toast.makeText(context, "이어읽기 저장 · ${curBook.name} ${curChapter}장 ${v}절", Toast.LENGTH_SHORT).show()
                     }
                     IconLabelButton(R.drawable.ic_bookmark_add, "책갈피") { showBookmarkDialog = true }
+                    if (!IsEink) IconLabelButton(R.drawable.ic_memo, "필기") { showMemo = !showMemo }
                     FontButton(selected = showStyle) { showStyle = !showStyle }
                 },
             )
         },
         bottomBar = {
-            if (!fullscreen) Column(Modifier.background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
+            if (!fullscreen && !(memoOn && !tablet)) Column(Modifier.background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
                 HorizontalDivider()
                 if (showStyle) {
                     StylePanel(
@@ -481,7 +490,8 @@ private fun BibleReaderLoaded(
         val showHeader = fullscreen && style.header
         val headerTop = style.headerPos < 3
         val headerSpace = (style.headerSize * 1.6f + 10f).dp
-        Box(Modifier.padding(pad).fillMaxSize()) {
+        val bibleArea: @Composable (Modifier) -> Unit = { areaMod ->
+        Box(areaMod) {
         HorizontalPager(
             state = pager,
             modifier = Modifier
@@ -526,6 +536,28 @@ private fun BibleReaderLoaded(
                     .padding(horizontal = 14.dp, vertical = 5.dp),
             )
         }
+        }
+        }
+        // 필기: 태블릿(8인치 이상)은 성경과 함께 — 세로면 위·아래, 가로면 좌·우. 폰은 메모장이 화면을 덮음
+        val outer = Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()
+        val memo: @Composable (Modifier, Boolean) -> Unit = { m, t ->
+            MemoPane(prefs = prefs, tablet = t, onClose = { showMemo = false }, modifier = m)
+        }
+        when {
+            memoOn && tablet && landscape -> Row(outer) {
+                bibleArea(Modifier.weight(1f).fillMaxHeight())
+                androidx.compose.material3.VerticalDivider()
+                memo(Modifier.weight(1f).fillMaxHeight(), true)
+            }
+            memoOn && tablet -> Column(outer) {
+                bibleArea(Modifier.weight(1f).fillMaxWidth())
+                HorizontalDivider()
+                memo(Modifier.weight(1f).fillMaxWidth(), true)
+            }
+            else -> Box(outer) {
+                bibleArea(Modifier.fillMaxSize())
+                if (memoOn) memo(Modifier.fillMaxSize(), false)
+            }
         }
     }
 

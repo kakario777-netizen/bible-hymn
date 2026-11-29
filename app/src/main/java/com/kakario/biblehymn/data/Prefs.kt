@@ -35,6 +35,10 @@ class Prefs(context: Context) {
         sp.edit().putInt("lastBook", book).putInt("lastChapter", chapter).putInt("lastVerse", verse).apply()
     }
 
+    /** 필기 메모장: 화면 키보드 켜짐 여부 (처음엔 폰은 켜짐, 태블릿은 꺼짐) */
+    fun memoKeyboard(default: Boolean): Boolean = sp.getBoolean("memoKeyboard", default)
+    fun setMemoKeyboard(v: Boolean) = sp.edit().putBoolean("memoKeyboard", v).apply()
+
     // ── 화면 설정 ──
     var fontSize: Float
         get() = sp.getFloat("fontSize", 19f)
