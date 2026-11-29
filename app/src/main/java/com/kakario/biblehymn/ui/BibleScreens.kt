@@ -323,12 +323,13 @@ fun BibleReaderScreen(
     verse: Int,
     prefs: Prefs,
     onBack: () -> Unit,
+    openMemo: Boolean = false,
 ) {
     val books = rememberBooks()
     if (books == null) {
         Scaffold(topBar = { BackTopBar("", onBack) }) { pad -> Loading(Modifier.padding(pad)) }
     } else {
-        BibleReaderLoaded(books, book, chapter, verse, prefs, onBack)
+        BibleReaderLoaded(books, book, chapter, verse, prefs, onBack, openMemo)
     }
 }
 
@@ -341,6 +342,7 @@ private fun BibleReaderLoaded(
     startVerse: Int,
     prefs: Prefs,
     onBack: () -> Unit,
+    openMemo: Boolean,
 ) {
     val context = LocalContext.current
     // 각 권의 첫 장이 전체에서 몇 번째 페이지인지
@@ -372,7 +374,7 @@ private fun BibleReaderLoaded(
     var fullscreen by remember { mutableStateOf(false) }
     FullscreenEffect(fullscreen)
     var showBookmarkDialog by remember { mutableStateOf(false) }
-    var showMemo by remember { mutableStateOf(false) }
+    var showMemo by remember { mutableStateOf(openMemo) }
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     val tablet = conf.smallestScreenWidthDp >= 600
     val landscape = conf.screenWidthDp > conf.screenHeightDp
@@ -387,6 +389,16 @@ private fun BibleReaderLoaded(
     }
     /** 지금 화면 맨 위에 보이는 절 번호 (0번 항목은 장 제목) */
     fun currentVerse(): Int = (listStates[pager.currentPage]?.firstVisibleItemIndex ?: 0).coerceAtLeast(1)
+
+    // 마지막으로 보던 위치 기억 (필기 [성경책으로]·첫 화면 [필기]용)
+    LaunchedEffect(pager.currentPage) { prefs.saveView(curBook.index, curChapter, 1) }
+    val viewNow by androidx.compose.runtime.rememberUpdatedState(Triple(curBook.index, curChapter, pager.currentPage))
+    DisposableEffect(Unit) {
+        onDispose {
+            val v = (listStates[viewNow.third]?.firstVisibleItemIndex ?: 0).coerceAtLeast(1)
+            prefs.saveView(viewNow.first, viewNow.second, v)
+        }
+    }
 
     fun goPage(p: Int) {
         if (p in 0 until total) scope.launch { pager.goTo(p) }
@@ -437,7 +449,7 @@ private fun BibleReaderLoaded(
 
     Scaffold(
         topBar = {
-            if (!fullscreen) BackTopBar(
+            if (!fullscreen && !(memoOn && !tablet)) BackTopBar(
                 title = "${curBook.name} ${curChapter}장",
                 onBack = onBack,
                 actions = {
@@ -541,19 +553,16 @@ private fun BibleReaderLoaded(
         // 필기: 태블릿(8인치 이상)은 성경과 함께 — 세로면 위·아래, 가로면 좌·우. 폰은 메모장이 화면을 덮음
         val outer = Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()
         val memo: @Composable (Modifier, Boolean) -> Unit = { m, t ->
-            MemoPane(prefs = prefs, tablet = t, onClose = { showMemo = false }, modifier = m)
+            MemoPane(prefs = prefs, style = style, tablet = t, onClose = { showMemo = false }, modifier = m)
         }
         when {
-            memoOn && tablet && landscape -> Row(outer) {
-                bibleArea(Modifier.weight(1f).fillMaxHeight())
-                androidx.compose.material3.VerticalDivider()
-                memo(Modifier.weight(1f).fillMaxHeight(), true)
-            }
-            memoOn && tablet -> Column(outer) {
-                bibleArea(Modifier.weight(1f).fillMaxWidth())
-                HorizontalDivider()
-                memo(Modifier.weight(1f).fillMaxWidth(), true)
-            }
+            memoOn && tablet -> SplitView(
+                sideBySide = landscape,
+                prefs = prefs,
+                modifier = outer,
+                first = { m -> bibleArea(m) },
+                second = { m -> memo(m, true) },
+            )
             else -> Box(outer) {
                 bibleArea(Modifier.fillMaxSize())
                 if (memoOn) memo(Modifier.fillMaxSize(), false)

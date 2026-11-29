@@ -41,7 +41,7 @@ sealed interface Screen {
     data object Home : Screen
     data object BibleBooks : Screen
     data class BibleChapters(val book: Int) : Screen
-    data class BibleReader(val book: Int, val chapter: Int, val verse: Int = 1) : Screen
+    data class BibleReader(val book: Int, val chapter: Int, val verse: Int = 1, val memo: Boolean = false) : Screen
     data object Bookmarks : Screen
     data class BibleSearch(val book: Int?) : Screen
     data class HymnList(val book: SongBook) : Screen
@@ -119,6 +119,7 @@ private fun App(prefs: Prefs, themeMode: Int, onThemeMode: (Int) -> Unit) {
                 push(Screen.BibleReader(book, chapter, verse))
             },
             onBookmarks = { push(Screen.Bookmarks) },
+            onMemo = { push(Screen.BibleReader(prefs.viewBook, prefs.viewChapter, prefs.viewVerse, memo = true)) },
             onHymn = { push(Screen.HymnList(SongBook.UNIFIED)) },
             onMySoul = { push(Screen.HymnList(SongBook.MYSOUL)) },
         )
@@ -139,11 +140,12 @@ private fun App(prefs: Prefs, themeMode: Int, onThemeMode: (Int) -> Unit) {
             onChapter = { push(Screen.BibleReader(screen.book, it)) },
         )
 
-        is Screen.BibleReader -> key(screen.book, screen.chapter, screen.verse) {
+        is Screen.BibleReader -> key(screen.book, screen.chapter, screen.verse, screen.memo) {
             BibleReaderScreen(
                 book = screen.book,
                 chapter = screen.chapter,
                 verse = screen.verse,
+                openMemo = screen.memo,
                 prefs = prefs,
                 onBack = ::pop,
             )

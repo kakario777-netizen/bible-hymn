@@ -69,6 +69,7 @@ fun HomeScreen(
     onBible: () -> Unit,
     onContinueBible: (book: Int, chapter: Int, verse: Int) -> Unit,
     onBookmarks: () -> Unit,
+    onMemo: () -> Unit,
     onHymn: () -> Unit,
     onMySoul: () -> Unit,
 ) {
@@ -118,6 +119,7 @@ fun HomeScreen(
                 else Toast.makeText(context, "저장된 이어읽기 위치가 없어요", Toast.LENGTH_SHORT).show()
             },
             onBookmarks = onBookmarks,
+            onMemo = onMemo,
         )
         Spacer(Modifier.height(14.dp))
         HymnCard(modifier = Modifier.weight(1f).heightIn(min = 120.dp), onClick = onHymn)
@@ -280,6 +282,7 @@ private fun BibleCard(
     onClick: () -> Unit,
     onContinue: () -> Unit,
     onBookmarks: () -> Unit,
+    onMemo: () -> Unit,
 ) {
     val on = if (Eink) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onPrimaryContainer
     Card(
@@ -311,6 +314,10 @@ private fun BibleCard(
                     StrongChip(R.drawable.ic_bookmark_continue, "이어읽기", onContinue)
                     Spacer(Modifier.width(6.dp))
                     StrongChip(R.drawable.ic_bookmark, "책갈피", onBookmarks)
+                    if (!Eink) {
+                        Spacer(Modifier.width(6.dp))
+                        StrongChip(R.drawable.ic_memo, "필기", onMemo)
+                    }
                 }
             }
         }

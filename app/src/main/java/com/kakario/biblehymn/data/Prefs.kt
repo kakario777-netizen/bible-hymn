@@ -35,6 +35,19 @@ class Prefs(context: Context) {
         sp.edit().putInt("lastBook", book).putInt("lastChapter", chapter).putInt("lastVerse", verse).apply()
     }
 
+    /** 마지막으로 보던 성경 위치 (필기 [성경책으로]·첫 화면 [필기]에서 씀) */
+    val viewBook: Int get() = sp.getInt("viewBook", sp.getInt("lastBook", 1).coerceIn(1, 66))
+    val viewChapter: Int get() = sp.getInt("viewChapter", sp.getInt("lastChapter", 1))
+    val viewVerse: Int get() = sp.getInt("viewVerse", 1)
+    fun saveView(book: Int, chapter: Int, verse: Int) {
+        sp.edit().putInt("viewBook", book).putInt("viewChapter", chapter).putInt("viewVerse", verse).apply()
+    }
+
+    /** 태블릿 성경·필기 나눔 비율 (성경 쪽 몫) */
+    var memoSplit: Float
+        get() = sp.getFloat("memoSplit", 0.5f)
+        set(v) = sp.edit().putFloat("memoSplit", v).apply()
+
     /** 필기 메모장: 화면 키보드 켜짐 여부 (처음엔 폰은 켜짐, 태블릿은 꺼짐) */
     fun memoKeyboard(default: Boolean): Boolean = sp.getBoolean("memoKeyboard", default)
     fun setMemoKeyboard(v: Boolean) = sp.edit().putBoolean("memoKeyboard", v).apply()
